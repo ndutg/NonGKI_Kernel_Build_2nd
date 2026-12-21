@@ -134,7 +134,13 @@ jobs:
 
       - name: 🚀 Build Process
         uses: ./.github/workflows/build-process
-
+        
+      - name: 🗜️ Use raw Image (d2s bootloader needs uncompressed kernel)
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel/out/arch/arm64/boot
+          rm -f Image.gz Image.gz-dtb Image-dtb
+          ls -la Image
+          
       - name: 📦 Pack Process (AnyKernel3)
         uses: ./.github/workflows/pack-process
 
