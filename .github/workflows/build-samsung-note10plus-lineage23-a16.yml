@@ -64,7 +64,7 @@ env:
 
   REKERNEL_ENABLE: "false" # if u need Re:Kernel.
   DROIDSPACES_ENABLE: "false" # if u need Droidspaces or LXC/Docker.
-  NOMOUNT_ENABLE: "false" # Build 2: set to "true" after the SUSFS build is stable.
+  NOMOUNT_ENABLE: "true" # Build 2: NoMount VFS driver (provider for Hybrid Mount VFS mode).
   FGETPRIORITY_ENABLE: "false" #if u need hide getpriority.
   VPNHIDE_ENABLE: "false" #if u need hide vpn status.
 
@@ -131,6 +131,21 @@ jobs:
 
       - name: 🛡️ Patch Kernel of NoMount
         uses: ./.github/workflows/patch-nomount
+
+      - name: 🧯 Fail on NoMount patch rejects
+        if: ${{ env.NOMOUNT_ENABLE == 'true' }}
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel
+          echo "== NoMount files present =="
+          ls -la fs/nomount.c include/linux/nomount.h 2>/dev/null || echo "nomount source files not found at fs/ / include/linux/"
+          echo "== NoMount hook references =="
+          grep -rln "nomount" fs/ include/linux/ 2>/dev/null | sort || true
+          mapfile -t REJ < <(find . -name "*.rej" -not -path "./KernelSU/*")
+          if [ ${#REJ[@]} -gt 0 ]; then
+            for r in "${REJ[@]}"; do echo "::error::Rejected hunk: $r"; cat "$r"; done
+            exit 1
+          fi
+          echo "[+] No rejected hunks after NoMount patching."
 
       - name: ⛔ Patch Kernel of fgetpriority
         uses: ./.github/workflows/patch-fgetpriority
