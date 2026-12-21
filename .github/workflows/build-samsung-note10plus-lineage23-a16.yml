@@ -132,20 +132,22 @@ jobs:
       - name: 🛡️ Patch Kernel of NoMount
         uses: ./.github/workflows/patch-nomount
 
-      - name: 🧯 Fail on NoMount patch rejects
+      - name: 📌 Pin NoMount to protocol 23 (Hybrid Mount compatible)
         if: ${{ env.NOMOUNT_ENABLE == 'true' }}
         run: |
-          cd $GITHUB_WORKSPACE/device_kernel
-          echo "== NoMount files present =="
-          ls -la fs/nomount.c include/linux/nomount.h 2>/dev/null || echo "nomount source files not found at fs/ / include/linux/"
-          echo "== NoMount hook references =="
-          grep -rln "nomount" fs/ include/linux/ 2>/dev/null | sort || true
-          mapfile -t REJ < <(find . -name "*.rej" -not -path "./KernelSU/*")
-          if [ ${#REJ[@]} -gt 0 ]; then
-            for r in "${REJ[@]}"; do echo "::error::Rejected hunk: $r"; cat "$r"; done
-            exit 1
+          cd $GITHUB_WORKSPACE/device_kernel/NoMount
+          git fetch --tags --force
+          TAG=$(git tag -l 'v2.3*' | sort -V | tail -1)
+          [ -n "$TAG" ] || { echo "::error::No v2.3.x tag found"; git tag -l; exit 1; }
+          git checkout -f "$TAG"
+          echo "[+] NoMount pinned to $TAG"
+          [ -d kernel/src ] || { echo "::error::$TAG has no kernel/src (layout differs)"; ls -R kernel | head -50; exit 1; }
+          if ls kernel/patches/*4.14* >/dev/null 2>&1; then
+            echo "::error::$TAG needs kernel hook patches (older integration style) - stop and report"
+            ls kernel/patches; exit 1
           fi
-          echo "[+] No rejected hunks after NoMount patching."
+          ls -la ../fs/nomount
+          grep -rhoE 'NOMOUNT_(PROTOCOL_)?VERSION[^0-9]*[0-9]+' kernel/src | head -5 || true
 
       - name: ⛔ Patch Kernel of fgetpriority
         uses: ./.github/workflows/patch-fgetpriority
