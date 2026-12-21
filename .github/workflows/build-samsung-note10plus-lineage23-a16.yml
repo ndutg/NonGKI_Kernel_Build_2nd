@@ -59,12 +59,12 @@ env:
   PATCHES_SOURCE: "JackA1ltman/NonGKI_Kernel_Patches" # [your_name]/[your_patch] -> gooder123/NonGKI_Patcher
   PATCHES_BRANCH: "samsung_kernel" # [your_branch] -> main
 
-  SUSFS_FOLDER_FIXED: "note10_plus_exyons9850" # Fill in your patch prefix directory here. Leave it blank if there isn't one. -> your_folder
-  SUSFS_PATCH_FIXED: "susfs_fixed" # Fill in your patches here. If there are multiple patches, please separate them with a comma. Leave it blank if there isn't one. -> patch1,patch2
+  SUSFS_FOLDER_FIXED: "" # Cleared: the old ExtremeKernel fix file no longer exists; rejects are handled by scripts/d2s_susfs_fixups.sh
+  SUSFS_PATCH_FIXED: "" # Cleared for the same reason.
 
   REKERNEL_ENABLE: "false" # if u need Re:Kernel.
   DROIDSPACES_ENABLE: "false" # if u need Droidspaces or LXC/Docker.
-  NOMOUNT_ENABLE: "false" # if u need NoMount.
+  NOMOUNT_ENABLE: "false" # Build 2: set to "true" after the SUSFS build is stable.
   FGETPRIORITY_ENABLE: "false" #if u need hide getpriority.
   VPNHIDE_ENABLE: "false" #if u need hide vpn status.
 
@@ -82,7 +82,7 @@ env:
   GENERATE_CHIP: "qcom" # only supported for qcom and mediatek.
 
   BUILD_DEBUGGER: "true" # Output build errors.
-  SKIP_PATCH: "false" # Ignore errors found in Patch Debugger.
+  SKIP_PATCH: "true" # Continue past the 5 known SUSFS rejects; scripts/d2s_susfs_fixups.sh re-applies them and fails loudly if it can't.
 
   BUILD_OTHER_CONFIG: "false" # Merge config files.
   MERGE_CONFIG_FILES: ""
@@ -110,6 +110,12 @@ jobs:
 
       - name: 🪝 Patch Kernel of SUSFS
         uses: ./.github/workflows/patch-susfs
+
+      - name: 🩹 SUSFS fixups for d2s Lineage
+        if: ${{ env.SUSFS_ENABLE == 'true' }}
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel
+          bash $GITHUB_WORKSPACE/scripts/d2s_susfs_fixups.sh
 
       - name: 🔗 Patch for no-kprobe
         uses: ./.github/workflows/patch-no-kprobe
@@ -140,6 +146,8 @@ jobs:
           cd $GITHUB_WORKSPACE/device_kernel
           echo "== KernelSU / SUSFS =="
           grep -E "CONFIG_KSU" out/.config || echo "no KSU options"
+          echo "== SUSFS version in source =="
+          grep -rhoE 'SUSFS_VERSION "[^"]+"' include/linux/susfs.h 2>/dev/null || echo "susfs.h version string not found"
           echo "== NoMount =="
           grep -iE "NOMOUNT" out/.config || echo "no NoMount options"
           echo "== Samsung protections =="
