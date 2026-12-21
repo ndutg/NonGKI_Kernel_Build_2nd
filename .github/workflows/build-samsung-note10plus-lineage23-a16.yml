@@ -117,6 +117,12 @@ jobs:
           cd $GITHUB_WORKSPACE/device_kernel
           bash $GITHUB_WORKSPACE/scripts/d2s_susfs_fixups.sh
 
+      - name: 🦆 Lineage_Hide kernel patches
+        if: ${{ env.SUSFS_ENABLE == 'true' }}
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel
+          bash $GITHUB_WORKSPACE/scripts/d2s_lineage_hide_patches.sh
+
       - name: 🔗 Patch for no-kprobe
         uses: ./.github/workflows/patch-no-kprobe
 
@@ -169,6 +175,8 @@ jobs:
           grep -iE "NOMOUNT" out/.config || echo "no NoMount options"
           echo "== Samsung protections =="
           grep -E "CONFIG_(UH|RKP|KDP|SECURITY_DEFEX|PROCA|FIVE)" out/.config || echo "none present"
+          echo "== Lineage_Hide =="
+          grep -E "CONFIG_KSU_SUSFS_LINEAGE_HIDE|CONFIG_KSU_SELINUX_HIDE_EXPAND|CONFIG_IKCONFIG" out/.config || echo "Lineage_Hide options MISSING"
 
       - name: 🗜️ Use raw Image (d2s bootloader needs uncompressed kernel)
         run: |
