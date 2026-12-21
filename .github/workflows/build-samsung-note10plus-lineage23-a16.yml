@@ -92,14 +92,12 @@ env:
 
 jobs:
   build-kernel:
-    name: Samsung Galaxy Note10+ (OneUI A15)
-    runs-on: ubuntu-24.04 # u can changed to ubuntu 22.04, and need container set ubuntu-24.04
-    # container: archlinux/archlinux:latest # if u need use arch linux -> archlinux/archlinux:latest or ubuntu 20.04 -> ubuntu:focal
+    name: Samsung Galaxy Note10+ (LineageOS 23.2 A16)
+    runs-on: ubuntu-24.04
     env:
       CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
       CCACHE_NOHASHDIR: "true"
       CCACHE_HARDLINK: "true"
-
     steps:
       - name: ⏰ Checkout repository
         uses: actions/checkout@v6
@@ -115,12 +113,6 @@ jobs:
 
       - name: 🔗 Patch for no-kprobe
         uses: ./.github/workflows/patch-no-kprobe
-
-      - name: 🪛 Extra Kernel Options
-        run: |
-          # Only ${{ env.DEVICE_NAME }} use it.
-          cd $GITHUB_WORKSPACE/device_kernel
-          # Nothing
 
       - name: 🧰 Patch Kernel of Re:Kernel
         uses: ./.github/workflows/patch-rekernel
@@ -143,54 +135,8 @@ jobs:
       - name: 🚀 Build Process
         uses: ./.github/workflows/build-process
 
-      - name: ❗ Samsung Kernel Pack Process
-        shell: bash
-        run: |
-
-          KERNEL_OFFSET=0x00008000
-          RAMDISK_OFFSET=0xF0000000
-          SECOND_OFFSET=0xF0000000
-          TAGS_OFFSET=0x00000100
-          BASE=0x10000000
-          CMDLINE='loop.max_part=7'
-          HASHTYPE=sha1
-          HEADER_VERSION=1
-          OS_PATCH_LEVEL=2025-01
-          OS_VERSION=14.0.0
-          PAGESIZE=2048
-          RAMDISK=build/out/d2s/ramdisk.cpio.gz
-          OUTPUT_FILE=build/out/d2s/boot.img
-          BOARD=SRPSC14B009KU
-
-          mkdir -p build/out/d2s/zip/files
-          mkdir -p build/out/d2s/zip/META-INF/com/google/android
-
-          cp -f out/arch/arm64/boot/Image build/out/d2s/Image
-
-          ./toolchain/mkdtimg cfg_create build/out/d2s/dtb.img build/dtconfigs/exynos9825.cfg -d out/arch/arm64/boot/dts/exynos
-          ./toolchain/mkdtimg cfg_create build/out/d2s/dtbo.img build/dtconfigs/d2s.cfg -d out/arch/arm64/boot/dts/samsung
-
-          pushd build/ramdisk > /dev/null
-          find . ! -name . | LC_ALL=C sort | cpio -o -H newc -R root:root | gzip > ../out/d2s/ramdisk.cpio.gz || abort
-          popd > /dev/null
-
-          ./toolchain/mkbootimg --base $BASE --board $BOARD --cmdline "$CMDLINE" --hashtype $HASHTYPE --header_version $HEADER_VERSION --kernel $KERNEL_PATH --kernel_offset $KERNEL_OFFSET --os_patch_level $OS_PATCH_LEVEL --os_version $OS_VERSION --pagesize $PAGESIZE --ramdisk $RAMDISK --ramdisk_offset $RAMDISK_OFFSET --second_offset $SECOND_OFFSET --tags_offset $TAGS_OFFSET -o $OUTPUT_FILE
-
-          cp build/out/d2s/boot.img build/out/d2s/zip/files/boot.img
-          cp build/out/d2s/dtb.img build/out/d2s/zip/files/dtb.img
-          cp build/out/d2s/dtbo.img build/out/d2s/zip/files/dtbo.img
-          cp build/update-binary build/out/d2s/zip/META-INF/com/google/android/update-binary
-          cp build/updater-script build/out/d2s/zip/META-INF/com/google/android/updater-script
-
-          mkdir tmp
-          cp -rp ./build/out/d2s/zip/* tmp
-          cd tmp
-          7za a -mx9 tmp.zip *
-          cd ..
-          cp -fp tmp/tmp.zip ${{ env.DEVICE_CODENAME }}-${{ env.ROM_TEXT }}-$TIME-${{ env.PACK_METHOD }}.zip
-          rm -rf tmp
-
-          echo "PACK_NAME=${{ env.DEVICE_CODENAME }}-${{ env.ROM_TEXT }}-$TIME-${{ env.PACK_METHOD }}.zip" >> $GITHUB_ENV
+      - name: 📦 Pack Process (AnyKernel3)
+        uses: ./.github/workflows/pack-process
 
       - name: ✏️ Upload Artifacts
         uses: ./.github/workflows/upload-files
